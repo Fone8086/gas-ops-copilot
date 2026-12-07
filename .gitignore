@@ -1,0 +1,19 @@
+# Build outputs
+target/
+*.jar
+*.war
+*.ear
+
+# IDE & OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs & local environment
+logs/
+localLog/
+*.log
+.env
+.env.local

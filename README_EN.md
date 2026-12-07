@@ -1,0 +1,110 @@
+# Gas Ops Copilot
+
+[简体中文](./README.md) | English
+
+An enterprise **AI Operation Copilot** designed for gas utility service-hall agents. Built independently with **Spring Boot 3 + LangChain4j + DeepSeek + Local BGE Vector Search (Agentic RAG)**, focusing on **Prompt Engineering, Multi-turn Dialogue Design, Function Calling, and Clean Product Aesthetics**.
+
+---
+
+## Key Capabilities
+
+- **Real-time Tool Calling (Function Calling)**: Exposes core customer account and gas bill lookup APIs as structured LLM tools, ensuring dynamic operational data (balances, arrears, meter readings, valve status) is strictly grounded in authoritative sources.
+- **Agentic RAG Knowledge Base**: Powered by an in-process quantized Chinese embedding model (`BGE-small-zh-v1.5-q` via ONNX) and recursive chunking. The model autonomously decides when to query policy documents, avoiding retrieval latency and context noise on purely transactional turns.
+- **Multi-turn Memory & Session Isolation**: Maintains per-session sliding windows (`MessageWindowChatMemory` keyed by `sessionId`), supporting coreference resolution, slot filling, and instant memory reset.
+- **Safety-First Override**: Implements a domain-critical guardrail in the System Prompt—whenever gas leaks, odors, or alarm triggers are detected, the copilot bypasses standard lookup flows and immediately outputs standardized emergency instructions.
+- **Built-in Copilot Workbench & Live Trace Inspector**: Zero-build modern Web UI with SSE token streaming, multi-session switching, inline tool-call badges, and a real-time **ChatMemory & Tool Trace Inspector** drawer.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["Agent Web Workbench<br/>(SSE Streaming + Trace UI)"] --> API["OperationApiController<br/>(/api/assistant/*)"]
+    Core["Core Revenue System<br/>(OpenFeign)"] --> API
+    API --> Service["OperationAssistant<br/>(LangChain4j AI Service)"]
+
+    subgraph Orchestration["AI Orchestration Layer"]
+        Service --> Prompt["System Prompt<br/>(Safety Override / Routing / Multi-turn)"]
+        Service --> Memory["ChatMemoryProvider<br/>(Session Isolation + Sliding Window)"]
+        Service --> LLM["DeepSeek LLM<br/>(OpenAI-Compatible API)"]
+    end
+
+    LLM -->|Real-time Data| BizTools["GasOperationTools<br/>(Account & Bill Tools)"]
+    LLM -->|Static Policy| RagTool["GasKnowledgeBaseTools<br/>(Agentic RAG)"]
+    RagTool --> Vector["InMemoryEmbeddingStore<br/>+ BGE-small-zh-v1.5 (ONNX)"]
+```
+
+---
+
+## Prompt Engineering & Multi-turn Design
+
+The conversational experience is engineered around four core principles (see [`src/main/resources/system-prompt.txt`](src/main/resources/system-prompt.txt)):
+
+1. **Safety-First Override (Highest Priority)**
+   - Gas utility operations are safety-critical. Upon detecting leak/odor/alarm intent, the assistant immediately emits a 4-step emergency protocol (shut off main valve → ventilate → no electrical switches or open flames → evacuate & call emergency dispatch) without delaying for account verification.
+2. **Dynamic vs. Static Routing & Multi-Tool Chaining**
+   - Enforces strict separation between live transactional data (Tool Calling) and static business SOPs (Agentic RAG), while chaining both tools automatically for compound inquiries (e.g., querying an overdue shutoff account and explaining recharge restoration timelines).
+3. **Slot Filling & Coreference Resolution**
+   - Prompts concisely when required identifiers (`customerId` / `billNo`) are missing instead of guessing; resolves pronouns and elliptical follow-ups ("What about his bill?", "Why is the unit price so high?") seamlessly across turns.
+4. **Tool-Aware Sliding Window Sizing**
+   - Each tool-augmented turn writes 4 messages to memory (`User → Ai(tool_call) → ToolResult → Ai(answer)`), plus 1 pinned `SystemMessage`. Window size is calibrated via `1 + 4 × N = 21` to preserve 5 full tool-calling turns cleanly.
+
+---
+
+## Data Privacy & Mock Disclaimer
+
+> **Enterprise Privacy Notice**: To protect former employer trade secrets and customer PII, external core revenue system queries ([`GasOperationTools.java`](src/main/java/com/pmf/ai/tool/GasOperationTools.java)) and knowledge base entries ([`faq.md`](src/main/resources/knowledge/faq.md)) use **desensitized mock data** in this public portfolio repository.
+>
+> In production deployments, `GasOperationTools` connects via OpenFeign to the core revenue platform, while `ChatMemoryStore` and `EmbeddingStore` swap to Redis (with TTL) and Milvus/pgvector without modifying the prompt or orchestration layer.
+
+### Sample Test Profiles
+
+| Customer ID / Account No | Bill No | Scenario | Suggested Multi-turn Flow |
+|---|---|---|---|
+| `1001` / `HZ20250001` | `BILL202501001` | Active resident · Positive balance | Account lookup → Paid bill lookup |
+| `1002` / `HZ20250002` | `BILL202501002` | **Overdue shutoff · IoT valve closed** | Diagnose shutoff → "Check his bill" → "How to pay & restore gas?" |
+| `1003` / `HZ20250003` | `BILL202501003` | **Tier-3 pricing · High meter reading** | Inspect high bill & explain tiered tariff → Ask about meter inspection |
+| `9999` (Non-existent) | — | **Hallucination Guardrail Test** | Verify grounded fallback when no record exists |
+
+---
+
+## Quick Start
+
+### Prerequisites
+
+- **JDK 17+**
+- **Maven 3.8+**
+- **DeepSeek API Key**
+
+### 1. Set Environment Variable
+
+```bash
+# macOS / Linux
+export DEEPSEEK_API_KEY="sk-your-api-key"
+```
+
+```powershell
+# Windows PowerShell
+$env:DEEPSEEK_API_KEY="sk-your-api-key"
+```
+
+### 2. Run Application
+
+```bash
+mvn spring-boot:run
+```
+
+Open the built-in Copilot Workbench at `http://localhost:8088`.
+
+---
+
+## API Reference
+
+| Endpoint | Description |
+|---|---|
+| `GET /` | Built-in Agent Copilot Web UI (SSE streaming + live Context Inspector) |
+| `POST /api/assistant` | Synchronous JSON chat endpoint for OpenFeign microservice integration |
+| `GET /api/assistant/stream` | SSE streaming endpoint (`?sessionId=...&message=...`) |
+| `GET /api/assistant/sessions/{sessionId}/memory` | Inspect live sliding-window messages and tool execution trace |
+| `DELETE /api/assistant/sessions/{sessionId}/memory` | Clear server-side memory for a session |

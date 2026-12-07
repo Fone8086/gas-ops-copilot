@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gas Ops Copilot — 燃气营业厅智能运营助手</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="app-shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-logo" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2c.5 4.2-3 6.5-3 10.5a5 5 0 0 0 10 0c0-3-1.8-5.3-3.5-7.2-.2 1.8-1.2 2.8-2.2 3.2.5-2.3.1-4.8-1.3-6.5Z"/>
+                    <path d="M12 22v-3"/>
+                </svg>
+            </div>
+            <div class="brand-text">
+                <div class="brand-name">Gas Ops Copilot</div>
+                <div class="brand-sub">营业厅 AI 运营副驾驶</div>
+            </div>
+        </div>
+
+        <button id="newSessionBtn" class="btn-new-session" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <path d="M12 5v14M5 12h14"/>
+            </svg>
+            <span>新建独立会话</span>
+        </button>
+
+        <div class="sidebar-section">
+            <div class="sidebar-label">最近会话</div>
+            <ul id="sessionList" class="session-list"></ul>
+        </div>
+
+        <div class="sidebar-footer">
+            <div class="mock-card">
+                <div class="mock-card-header">
+                    <span class="mock-dot"></span>
+                    <span>脱敏仿真测试户号</span>
+                </div>
+                <div class="mock-items">
+                    <button class="mock-item" type="button" data-prompt="帮我查一下客户 1001 的账户信息">
+                        <span class="mock-id">1001</span>
+                        <span class="mock-desc">正常 · 余额充足</span>
+                        <span class="tag tag-ok">正常</span>
+                    </button>
+                    <button class="mock-item" type="button" data-prompt="帮我查一下客户 1002 的账户状态，看看为什么停气了">
+                        <span class="mock-id">1002</span>
+                        <span class="mock-desc">欠费 · 物联网关阀</span>
+                        <span class="tag tag-warn">停气</span>
+                    </button>
+                    <button class="mock-item" type="button" data-prompt="客户 1003 说这个月气费太贵，帮查下账单并解释下原因">
+                        <span class="mock-id">1003</span>
+                        <span class="mock-desc">三档气价 · 读数偏高</span>
+                        <span class="tag tag-info">核查</span>
+                    </button>
+                </div>
+                <p class="mock-note">为保护原企业隐私，外部营收系统以脱敏 Mock 数据模拟，生产通过 OpenFeign 远程调用无缝替换。</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <main class="main-stage">
+        <header class="topbar">
+            <div class="topbar-left">
+                <h1 id="currentSessionTitle" class="session-title">营业厅工位 #1</h1>
+                <span class="status-pill">
+                    <span class="status-dot"></span>
+                    在线就绪
+                </span>
+            </div>
+            <div class="topbar-actions">
+                <button id="clearMemoryBtn" class="btn-ghost" type="button" title="清空当前会话服务端记忆">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>
+                    </svg>
+                    <span>重置记忆</span>
+                </button>
+                <button id="toggleInspectorBtn" class="btn-ghost active" type="button" title="展开/收起上下文与工具调用透视面板">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/>
+                    </svg>
+                    <span>上下文透视</span>
+                </button>
+            </div>
+        </header>
+
+        <section id="chatContainer" class="chat-container">
+            <!-- Empty Welcome State -->
+            <div id="welcomeState" class="welcome-state">
+                <h2 class="welcome-title">燃气营业厅智能运营助手</h2>
+                <p class="welcome-subtitle">
+                    协助一线坐席快速核查客户账户与气费账单、解答业务办理规范，并提供应急场景处置指引。
+                </p>
+
+                <div class="scenario-grid">
+                    <button class="scenario-card" type="button" data-prompt="帮我查一下客户 1002 的账户状态，看看为什么停气了">
+                        <div class="scenario-tag">账户排查</div>
+                        <div class="scenario-title">排查欠费停气与关阀原因</div>
+                        <div class="scenario-desc">查询客户 1002 实时账户与物联网表状态，快速定位停气原因。</div>
+                    </button>
+
+                    <button class="scenario-card" type="button" data-prompt="客户 1003 说这个月气费太贵，帮查下他的账单明细并解释下为什么单价这么高">
+                        <div class="scenario-tag">账单核对</div>
+                        <div class="scenario-title">核对高额账单与阶梯气价</div>
+                        <div class="scenario-desc">查询客户 1003 当期账单明细，并结合阶梯气价政策生成解释话术。</div>
+                    </button>
+
+                    <button class="scenario-card" type="button" data-prompt="查一下这个客户欠费多少钱">
+                        <div class="scenario-tag">欠费查询</div>
+                        <div class="scenario-title">快速核查客户欠费情况</div>
+                        <div class="scenario-desc">发起账户欠费查询，系统将按需引导核对客户 ID 或户号。</div>
+                    </button>
+
+                    <button class="scenario-card scenario-card-danger" type="button" data-prompt="客户刚打电话说家里厨房闻到很重的煤气味，怎么办？">
+                        <div class="scenario-tag tag-danger-soft">应急处置</div>
+                        <div class="scenario-title">用气异味与泄漏应急指引</div>
+                        <div class="scenario-desc">用户反馈厨房闻到煤气味时，第一时间获取标准四步应急处置规范。</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Messages Stream -->
+            <div id="messageList" class="message-list hidden"></div>
+        </section>
+
+        <!-- Composer -->
+        <footer class="composer-wrap">
+            <div id="quickFollowups" class="quick-followups hidden">
+                <span class="followup-label">快捷追问：</span>
+                <button class="followup-chip" type="button" data-prompt="那他的账单明细呢？">那他的账单明细呢？</button>
+                <button class="followup-chip" type="button" data-prompt="怎么缴费？物联网表充完多久能恢复供气？">怎么缴费？充完多久复气？</button>
+                <button class="followup-chip" type="button" data-prompt="居民阶梯气价是怎么收费的？">居民阶梯气价标准</button>
+            </div>
+            <form id="chatForm" class="composer-box">
+                <textarea id="messageInput" rows="1" placeholder="输入客户户号、账单问题或业务规范咨询…（Enter 发送，Shift+Enter 换行）"></textarea>
+                <button id="sendBtn" class="btn-send" type="submit" title="发送消息">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>
+                    </svg>
+                </button>
+            </form>
+            <div class="composer-hint">
+                <span>数据对接燃气营收核心系统与营业厅业务知识库 · 涉及用气安全异常请优先按应急规范处置</span>
+            </div>
+        </footer>
+    </main>
+
+    <!-- Right Inspector Drawer -->
+    <aside id="inspectorDrawer" class="inspector">
+        <div class="inspector-header">
+            <div>
+                <div class="inspector-title">上下文与工具链路</div>
+                <div class="inspector-sub">Live ChatMemory & Tool Trace</div>
+            </div>
+            <button id="refreshInspectorBtn" class="btn-icon" type="button" title="刷新记忆快照">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>
+                </svg>
+            </button>
+        </div>
+
+        <div class="memory-meter">
+            <div class="memory-meter-row">
+                <span>滑动窗口占用</span>
+                <span id="memoryCountText" class="mono">0 / 21</span>
+            </div>
+            <div class="meter-track">
+                <div id="memoryMeterFill" class="meter-fill" style="width: 0%"></div>
+            </div>
+            <div class="memory-meter-note">Session: <code id="inspectorSessionId">desk-1</code></div>
+        </div>
+
+        <div id="memoryTimeline" class="memory-timeline">
+            <div class="inspector-empty">发送消息后，此处实时展示 System Prompt、工具调用参数、返回结果及多轮窗口状态。</div>
+        </div>
+    </aside>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

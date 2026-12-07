@@ -1,0 +1,37 @@
+server:
+  port: 8088
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+spring:
+  application:
+    name: gas-ops-copilot
+
+logging:
+  level:
+    root: INFO
+    com.pmf.ai: INFO
+    ai.onnxruntime: WARN
+
+ai:
+  deepseek:
+    base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com/v1}
+    api-key: ${DEEPSEEK_API_KEY:}
+    model-name: ${DEEPSEEK_MODEL:deepseek-v4-flash}
+    temperature: 0.2
+    timeout-seconds: 60
+    log-io: ${AI_LOG_IO:false}
+
+  memory:
+    # Sliding window size in messages: 1 system message + 5 turns * 4 messages/turn (User, ToolCall, ToolResult, AI)
+    max-messages: 21
+
+  rag:
+    knowledge-pattern: classpath*:knowledge/*.md
+    chunk-size: 180
+    chunk-overlap: 30
+    max-results: 3
+    min-score: 0.72
