@@ -6,7 +6,6 @@
         ],
         activeSessionId: 'desk-1',
         streaming: false,
-        sessionCounter: 2,
         eventSource: null
     };
 
@@ -43,7 +42,7 @@
             .replace(/"/g, '&quot;');
     }
 
-    /** Lightweight offline Markdown renderer for structured Copilot replies */
+    /** Lightweight offline Markdown renderer (supports tables, lists, headings, bold, inline code) */
     function renderMarkdown(raw) {
         const escaped = escapeHtml(raw || '');
         const lines = escaped.split('\n');
@@ -52,34 +51,79 @@
         let inOl = false;
 
         const formatInline = (text) => text
+            .replace(/\\\*/g, '&#42;')
             .replace(/`([^`]+)`/g, '<code>$1</code>')
-            .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+            .replace(/&#42;/g, '*');
 
         const closeLists = () => {
             if (inUl) { html += '</ul>'; inUl = false; }
             if (inOl) { html += '</ol>'; inOl = false; }
         };
 
-        for (const line of lines) {
-            const trimmed = line.trim();
+        const isTableLine = (line) => /^\|.+\|$/.test(line);
+        const isSeparatorLine = (line) => /^\|[\s:-]+(\|[\s:-]+)+\|?$/.test(line);
+        const parseTableCells = (line) => line
+            .replace(/^\|/, '')
+            .replace(/\|$/, '')
+            .split('|')
+            .map(c => c.trim());
+
+        for (let i = 0; i < lines.length; i++) {
+            const trimmed = lines[i].trim();
             if (!trimmed) {
                 closeLists();
                 continue;
             }
-            if (trimmed.startsWith('### ')) {
+
+            // Markdown table block
+            if (isTableLine(trimmed) && i + 1 < lines.length && isSeparatorLine(lines[i + 1].trim())) {
                 closeLists();
-                html += `<h4>${formatInline(trimmed.slice(4))}</h4>`;
-            } else if (trimmed.startsWith('## ')) {
+                const headers = parseTableCells(trimmed);
+                i += 2; // skip header & separator
+                const rows = [];
+                while (i < lines.length && isTableLine(lines[i].trim())) {
+                    rows.push(parseTableCells(lines[i].trim()));
+                    i++;
+                }
+                i--; // compensate outer loop increment
+
+                html += '<div class="md-table-wrap"><table class="md-table"><thead><tr>';
+                for (const h of headers) {
+                    html += `<th>${formatInline(h)}</th>`;
+                }
+                html += '</tr></thead><tbody>';
+                for (const row of rows) {
+                    html += '<tr>';
+                    for (let c = 0; c < headers.length; c++) {
+                        html += `<td>${formatInline(row[c] || '')}</td>`;
+                    }
+                    html += '</tr>';
+                }
+                html += '</tbody></table></div>';
+                continue;
+            }
+
+            if (/^###\s*/.test(trimmed)) {
                 closeLists();
-                html += `<h3>${formatInline(trimmed.slice(3))}</h3>`;
-            } else if (/^[-*]\s+/.test(trimmed)) {
+                html += `<h4>${formatInline(trimmed.replace(/^###\s*/, ''))}</h4>`;
+            } else if (/^##\s*/.test(trimmed)) {
+                closeLists();
+                html += `<h3>${formatInline(trimmed.replace(/^##\s*/, ''))}</h3>`;
+            } else if (/^#\s+/.test(trimmed)) {
+                closeLists();
+                html += `<h3>${formatInline(trimmed.replace(/^#\s+/, ''))}</h3>`;
+            } else if (/^&gt;\s?/.test(trimmed)) {
+                closeLists();
+                html += `<blockquote class="md-quote">${formatInline(trimmed.replace(/^&gt;\s?/, ''))}</blockquote>`;
+            } else if (/^[-*]\s+/.test(trimmed) || /^-[^\s-]/.test(trimmed)) {
                 if (inOl) { html += '</ol>'; inOl = false; }
                 if (!inUl) { html += '<ul>'; inUl = true; }
-                html += `<li>${formatInline(trimmed.replace(/^[-*]\s+/, ''))}</li>`;
-            } else if (/^\d+\.\s+/.test(trimmed)) {
+                html += `<li>${formatInline(trimmed.replace(/^[-*]\s*/, ''))}</li>`;
+            } else if (/^\d+\.\s*/.test(trimmed)) {
                 if (inUl) { html += '</ul>'; inUl = false; }
                 if (!inOl) { html += '<ol>'; inOl = true; }
-                html += `<li>${formatInline(trimmed.replace(/^\d+\.\s+/, ''))}</li>`;
+                html += `<li>${formatInline(trimmed.replace(/^\d+\.\s*/, ''))}</li>`;
             } else {
                 closeLists();
                 html += `<p>${formatInline(trimmed)}</p>`;
@@ -310,9 +354,13 @@
 
     function createSession() {
         if (state.streaming) return;
-        state.sessionCounter += 1;
-        const id = `desk-${state.sessionCounter}`;
-        state.sessions.unshift({ id, name: `营业厅工位 #${state.sessionCounter}`, messages: [] });
+        const maxExisting = state.sessions.reduce((max, s) => {
+            const match = /^desk-(\d+)$/.exec(s.id);
+            return match ? Math.max(max, Number(match[1])) : max;
+        }, 0);
+        const nextNum = maxExisting + 1;
+        const id = `desk-${nextNum}`;
+        state.sessions.unshift({ id, name: `营业厅工位 #${nextNum}`, messages: [] });
         state.activeSessionId = id;
         renderSessions();
         renderMessages();
