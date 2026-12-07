@@ -122,3 +122,16 @@ mvn spring-boot:run
 | 大语言模型 | DeepSeek（OpenAI 兼容协议） |
 | 本地向量化 | BGE-small-zh-v1.5 Quantized（ONNX 进程内推理，零外部依赖） |
 | 前端工作台 | 原生 HTML5 / CSS3 / ES6（零构建、开箱即用） |
+
+
+
+首页：
+<img width="2552" height="1254" alt="image" src="https://github.com/user-attachments/assets/04cfc45d-b59b-48ed-b89b-31e6177d3b7f" />
+
+工具查询：
+<img width="2552" height="1254" alt="image" src="https://github.com/user-attachments/assets/15ea77d8-b5a5-4456-8ca3-79cbca45b3c9" />
+
+Rag查询：
+<img width="2552" height="1254" alt="image" src="https://github.com/user-attachments/assets/752b4e1f-9e11-40a6-b028-5ac6f9aee931" />
+
+
