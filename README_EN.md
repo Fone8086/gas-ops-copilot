@@ -16,6 +16,19 @@ An enterprise **AI Operation Copilot** designed for gas utility service-hall age
 
 ---
 
+## Product Preview
+
+### 1. Service-Hall Copilot Workbench
+<img width="2552" height="1254" alt="Gas Ops Copilot Home" src="https://github.com/user-attachments/assets/04cfc45d-b59b-48ed-b89b-31e6177d3b7f" />
+
+### 2. Real-time Tool Calling (Function Calling)
+<img width="2552" height="1254" alt="Function Calling" src="https://github.com/user-attachments/assets/15ea77d8-b5a5-4456-8ca3-79cbca45b3c9" />
+
+### 3. Knowledge Base Semantic Search (Agentic RAG)
+<img width="2552" height="1254" alt="Agentic RAG" src="https://github.com/user-attachments/assets/752b4e1f-9e11-40a6-b028-5ac6f9aee931" />
+
+---
+
 ## Architecture
 
 ```mermaid
@@ -26,13 +39,13 @@ flowchart LR
 
     subgraph Orchestration["AI Orchestration Layer"]
         Service --> Prompt["System Prompt<br/>(Safety Override / Routing / Multi-turn)"]
-        Service --> Memory["ChatMemoryProvider<br/>(Session Isolation + Sliding Window)"]
+        Service --> Memory["ChatMemoryProvider<br/>(Session Isolation + TTL Sliding Window)"]
         Service --> LLM["DeepSeek LLM<br/>(OpenAI-Compatible API)"]
     end
 
-    LLM -->|Real-time Data| BizTools["GasOperationTools<br/>(Account & Bill Tools)"]
+    LLM -->|Real-time Data| BizTools["GasOperationTools<br/>→ RevenueClient (OpenFeign / Mock)"]
     LLM -->|Static Policy| RagTool["GasKnowledgeBaseTools<br/>(Agentic RAG)"]
-    RagTool --> Vector["InMemoryEmbeddingStore<br/>+ BGE-small-zh-v1.5 (ONNX)"]
+    RagTool --> Vector["EmbeddingStore (ES / In-Memory)<br/>+ BGE-small-zh-v1.5 (ONNX)"]
 ```
 
 ---
@@ -54,9 +67,9 @@ The conversational experience is engineered around four core principles (see [`s
 
 ## Data Privacy & Mock Disclaimer
 
-> **Enterprise Privacy Notice**: To protect former employer trade secrets and customer PII, external core revenue system queries ([`GasOperationTools.java`](src/main/java/com/pmf/ai/tool/GasOperationTools.java)) and knowledge base entries ([`faq.md`](src/main/resources/knowledge/faq.md)) use **desensitized mock data** in this public portfolio repository.
+> **Enterprise Privacy Notice**: To protect former employer trade secrets and customer PII, this public repository defaults to `ai.revenue.mode=mock` via [`MockRevenueClient.java`](src/main/java/com/pmf/ai/client/MockRevenueClient.java) and a desensitized sample SOP ([`faq.md`](src/main/resources/knowledge/faq.md)).
 >
-> In production deployments, `GasOperationTools` connects via OpenFeign to the core revenue platform, while `ChatMemoryStore` and `EmbeddingStore` swap to Redis (with TTL) and Milvus/pgvector without modifying the prompt or orchestration layer.
+> In production deployments, [`RevenueClient`](src/main/java/com/pmf/ai/client/RevenueClient.java) binds to OpenFeign clients against core revenue microservices, while `ChatMemoryStore` and `EmbeddingStore` swap to **Redis (with TTL)** and **Elasticsearch (`dense_vector`)** without modifying the tool contract, prompt, or orchestration layer.
 
 ### Sample Test Profiles
 
@@ -108,15 +121,5 @@ Open the built-in Copilot Workbench at `http://localhost:8088`.
 | `GET /api/assistant/stream` | SSE streaming endpoint (`?sessionId=...&message=...`) |
 | `GET /api/assistant/sessions/{sessionId}/memory` | Inspect live sliding-window messages and tool execution trace |
 | `DELETE /api/assistant/sessions/{sessionId}/memory` | Clear server-side memory for a session |
-
-
-
-Home Page：
-<img width="2552" height="1254" alt="image" src="https://github.com/user-attachments/assets/04cfc45d-b59b-48ed-b89b-31e6177d3b7f" />
-
-Function calling：
-<img width="2552" height="1254" alt="image" src="https://github.com/user-attachments/assets/15ea77d8-b5a5-4456-8ca3-79cbca45b3c9" />
-
-Rag：
-<img width="2552" height="1254" alt="image" src="https://github.com/user-attachments/assets/752b4e1f-9e11-40a6-b028-5ac6f9aee931" />
+| `GET /actuator/health` | Service health check endpoint for K8s / gateway probes |
 

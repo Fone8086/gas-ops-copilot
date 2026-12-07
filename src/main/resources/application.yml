@@ -10,6 +10,12 @@ spring:
   application:
     name: gas-ops-copilot
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
 logging:
   level:
     root: INFO
@@ -26,8 +32,10 @@ ai:
     log-io: ${AI_LOG_IO:false}
 
   memory:
-    # Sliding window size in messages: 1 system message + 5 turns * 4 messages/turn (User, ToolCall, ToolResult, AI)
+    # Sliding window size: 1 system message + 5 turns * 4 messages/turn (User, ToolCall, ToolResult, AI)
     max-messages: 21
+    ttl-minutes: 30
+    max-sessions: 1000
 
   rag:
     knowledge-pattern: classpath*:knowledge/*.md
@@ -35,3 +43,6 @@ ai:
     chunk-overlap: 30
     max-results: 3
     min-score: 0.72
+
+  revenue:
+    mode: ${AI_REVENUE_MODE:mock}

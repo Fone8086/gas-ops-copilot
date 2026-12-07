@@ -12,7 +12,6 @@ import dev.langchain4j.rag.content.retriever.EmbeddingStoreContentRetriever;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.langchain4j.store.embedding.inmemory.InMemoryEmbeddingStore;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.Resource;
@@ -26,27 +25,12 @@ import java.util.List;
  * RAG 知识库索引与检索配置。
  *
  * <p>应用启动时自动加载 classpath 下的业务知识文档，经递归切片与本地 ONNX 中文向量化
- * （BGE-small-zh-v1.5 量化模型）后写入向量库。生产环境可将 {@link InMemoryEmbeddingStore}
- * 替换为 Milvus / pgvector / Redis Stack。</p>
+ * （BGE-small-zh-v1.5 量化模型）后写入向量库。生产集群环境中可将 {@link InMemoryEmbeddingStore}
+ * 平滑替换为 Elasticsearch（dense_vector）/ Milvus / pgvector。</p>
  */
 @Slf4j
 @Configuration
 public class RagConfig {
-
-    @Value("${ai.rag.knowledge-pattern:classpath*:knowledge/*.md}")
-    private String knowledgePattern;
-
-    @Value("${ai.rag.chunk-size:180}")
-    private int chunkSize;
-
-    @Value("${ai.rag.chunk-overlap:30}")
-    private int chunkOverlap;
-
-    @Value("${ai.rag.max-results:3}")
-    private int maxResults;
-
-    @Value("${ai.rag.min-score:0.72}")
-    private double minScore;
 
     @Bean
     public EmbeddingModel embeddingModel() {
@@ -54,16 +38,18 @@ public class RagConfig {
     }
 
     @Bean
-    public EmbeddingStore<TextSegment> embeddingStore(EmbeddingModel embeddingModel) throws Exception {
+    public EmbeddingStore<TextSegment> embeddingStore(EmbeddingModel embeddingModel,
+                                                      AiProperties properties) throws Exception {
+        AiProperties.Rag rag = properties.getRag();
         EmbeddingStore<TextSegment> store = new InMemoryEmbeddingStore<>();
 
-        List<Document> documents = loadKnowledgeDocuments();
+        List<Document> documents = loadKnowledgeDocuments(rag.getKnowledgePattern());
         if (documents.isEmpty()) {
-            log.warn("No knowledge documents matched pattern [{}]; RAG store initialized empty.", knowledgePattern);
+            log.warn("No knowledge documents matched pattern [{}]; RAG store initialized empty.", rag.getKnowledgePattern());
             return store;
         }
 
-        DocumentSplitter splitter = DocumentSplitters.recursive(chunkSize, chunkOverlap);
+        DocumentSplitter splitter = DocumentSplitters.recursive(rag.getChunkSize(), rag.getChunkOverlap());
         List<TextSegment> segments = new ArrayList<>();
         for (Document document : documents) {
             segments.addAll(splitter.split(document));
@@ -78,18 +64,20 @@ public class RagConfig {
 
     @Bean
     public ContentRetriever contentRetriever(EmbeddingStore<TextSegment> embeddingStore,
-                                             EmbeddingModel embeddingModel) {
+                                             EmbeddingModel embeddingModel,
+                                             AiProperties properties) {
+        AiProperties.Rag rag = properties.getRag();
         return EmbeddingStoreContentRetriever.builder()
                 .embeddingStore(embeddingStore)
                 .embeddingModel(embeddingModel)
-                .maxResults(maxResults)
-                .minScore(minScore)
+                .maxResults(rag.getMaxResults())
+                .minScore(rag.getMinScore())
                 .build();
     }
 
-    private List<Document> loadKnowledgeDocuments() throws Exception {
+    private List<Document> loadKnowledgeDocuments(String pattern) throws Exception {
         PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
-        Resource[] resources = resolver.getResources(knowledgePattern);
+        Resource[] resources = resolver.getResources(pattern);
 
         List<Document> documents = new ArrayList<>();
         for (Resource resource : resources) {

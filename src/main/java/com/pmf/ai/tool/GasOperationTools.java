@@ -1,78 +1,38 @@
 package com.pmf.ai.tool;
 
+import com.pmf.ai.client.RevenueClient;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.util.Map;
-
 /**
  * 燃气营收核心业务工具集（Function Calling）。
  *
- * <p>将营业厅高频实时查询接口暴露为 LLM 可调用的结构化工具，确保账户状态、欠费金额、
- * 账单读数等动态业务数据严格来自权威业务源，杜绝模型编造。</p>
- *
- * <p><strong>数据脱敏声明：</strong>为保护原企业商业机密与用户隐私，本开源演示版本中的
- * 客户账户与气费账单数据均采用脱敏仿真数据（Mock）实现。在生产环境中，只需将方法体内的
- * Mock 查询替换为 OpenFeign 远程调用核心营收系统接口即可，工具签名与 Prompt 编排层无需修改。</p>
+ * <p>通过 {@link RevenueClient} 网关解耦底层数据源，将客户账户与气费账单实时查询能力
+ * 注册为结构化 AI Tool，确保动态运营数据严格来自权威业务系统。</p>
  */
 @Slf4j
 @Component
 public class GasOperationTools {
 
-    private static final Map<String, String> MOCK_ACCOUNTS = Map.of(
-            "1001", "客户ID=1001，户号=HZ20250001，姓名=张*明，用气类型=居民生活用气，用气地址=杭州市西湖区文三路100号3幢2单元501室，账户状态=正常，当前欠费=0.00元，账户余额=128.50元，年累计用气量=215.4m³（第一档），表具状态=物联网表（在线正常）",
-            "HZ20250001", "客户ID=1001，户号=HZ20250001，姓名=张*明，用气类型=居民生活用气，用气地址=杭州市西湖区文三路100号3幢2单元501室，账户状态=正常，当前欠费=0.00元，账户余额=128.50元，年累计用气量=215.4m³（第一档），表具状态=物联网表（在线正常）",
+    private final RevenueClient revenueClient;
 
-            "1002", "客户ID=1002，户号=HZ20250002，姓名=李*华，用气类型=居民生活用气，用气地址=杭州市拱墅区湖墅南路218号1幢1单元302室，账户状态=欠费停气，当前欠费=246.80元，账户余额=0.00元，年累计用气量=412.0m³（第二档），表具状态=物联网表（欠费自动关阀）",
-            "HZ20250002", "客户ID=1002，户号=HZ20250002，姓名=李*华，用气类型=居民生活用气，用气地址=杭州市拱墅区湖墅南路218号1幢1单元302室，账户状态=欠费停气，当前欠费=246.80元，账户余额=0.00元，年累计用气量=412.0m³（第二档），表具状态=物联网表（欠费自动关阀）",
-
-            "1003", "客户ID=1003，户号=HZ20250003，姓名=王*芳，用气类型=居民生活用气，用气地址=杭州市滨江区江南大道68号5幢1单元1204室，账户状态=正常，当前欠费=381.30元，账户余额=0.00元，年累计用气量=620.0m³（已进入第三档阶梯气价），表具状态=普表（最近一次抄表读数偏高，建议核查）",
-            "HZ20250003", "客户ID=1003，户号=HZ20250003，姓名=王*芳，用气类型=居民生活用气，用气地址=杭州市滨江区江南大道68号5幢1单元1204室，账户状态=正常，当前欠费=381.30元，账户余额=0.00元，年累计用气量=620.0m³（已进入第三档阶梯气价），表具状态=普表（最近一次抄表读数偏高，建议核查）"
-    );
-
-    private static final Map<String, String> MOCK_BILLS = Map.of(
-            "BILL202501001", "账单编号=BILL202501001，关联户号=HZ20250001（客户ID=1001），账期=2025-01，状态=3-已销账（已缴费），用气量=38.2m³，执行单价=3.10元/m³（第一档），账单金额=118.42元，抄表读数=1241.9 → 1280.1，缴费时间=2025-01-18 14:22",
-            "1001", "账单编号=BILL202501001，关联户号=HZ20250001（客户ID=1001），账期=2025-01，状态=3-已销账（已缴费），用气量=38.2m³，执行单价=3.10元/m³（第一档），账单金额=118.42元，抄表读数=1241.9 → 1280.1，缴费时间=2025-01-18 14:22",
-            "HZ20250001", "账单编号=BILL202501001，关联户号=HZ20250001（客户ID=1001），账期=2025-01，状态=3-已销账（已缴费），用气量=38.2m³，执行单价=3.10元/m³（第一档），账单金额=118.42元，抄表读数=1241.9 → 1280.1，缴费时间=2025-01-18 14:22",
-
-            "BILL202501002", "账单编号=BILL202501002，关联户号=HZ20250002（客户ID=1002），账期=2025-01，状态=1-已发布（待缴费，已逾期），用气量=66.3m³，执行单价=3.72元/m³（第二档），账单金额=246.80元，抄表读数=2018.4 → 2084.7，缴费截止日=2025-02-10",
-            "1002", "账单编号=BILL202501002，关联户号=HZ20250002（客户ID=1002），账期=2025-01，状态=1-已发布（待缴费，已逾期），用气量=66.3m³，执行单价=3.72元/m³（第二档），账单金额=246.80元，抄表读数=2018.4 → 2084.7，缴费截止日=2025-02-10",
-            "HZ20250002", "账单编号=BILL202501002，关联户号=HZ20250002（客户ID=1002），账期=2025-01，状态=1-已发布（待缴费，已逾期），用气量=66.3m³，执行单价=3.72元/m³（第二档），账单金额=246.80元，抄表读数=2018.4 → 2084.7，缴费截止日=2025-02-10",
-
-            "BILL202501003", "账单编号=BILL202501003，关联户号=HZ20250003（客户ID=1003），账期=2025-01，状态=1-已发布（待缴费），用气量=82.0m³，执行单价=4.65元/m³（第三档），账单金额=381.30元，抄表读数=3510.0 → 3592.0，缴费截止日=2025-02-25",
-            "1003", "账单编号=BILL202501003，关联户号=HZ20250003（客户ID=1003），账期=2025-01，状态=1-已发布（待缴费），用气量=82.0m³，执行单价=4.65元/m³（第三档），账单金额=381.30元，抄表读数=3510.0 → 3592.0，缴费截止日=2025-02-25",
-            "HZ20250003", "账单编号=BILL202501003，关联户号=HZ20250003（客户ID=1003），账期=2025-01，状态=1-已发布（待缴费），用气量=82.0m³，执行单价=4.65元/m³（第三档），账单金额=381.30元，抄表读数=3510.0 → 3592.0，缴费截止日=2025-02-25"
-    );
+    public GasOperationTools(RevenueClient revenueClient) {
+        this.revenueClient = revenueClient;
+    }
 
     @Tool("查询客户燃气账户实时信息，返回户号、用气地址、账户状态、欠费与余额、年累计用气档位及表具状态。适用于查询客户资料、欠费余额、表具关阀或停气原因。")
     public String queryCustomerAccount(@P("客户ID或户号（例如 1001 或 HZ20250001）。若对话中未提供，须先向用户追问，禁止猜测。") String customerId) {
-        String key = normalizeKey(customerId);
-        log.info("[Tool] queryCustomerAccount invoked: customerId={}", key);
-
-        // Production integration point: replace with OpenFeign client call to core revenue system
-        String record = MOCK_ACCOUNTS.get(key);
-        if (record == null) {
-            return String.format("未查询到客户[%s]的燃气账户记录，请核对客户ID或户号是否正确。", customerId);
-        }
-        return record;
+        log.info("[Tool] queryCustomerAccount invoked: customerId={}", customerId);
+        return revenueClient.findCustomerAccount(customerId)
+                .orElseGet(() -> String.format("未查询到客户[%s]的燃气账户记录，请核对客户ID或户号是否正确。", customerId));
     }
 
     @Tool("根据账单编号、户号或客户ID查询气费账单明细与缴费状态（状态枚举：0-未发布，1-已发布待缴费，3-已销账）。适用于核对账单金额、用气量、阶梯单价、抄表读数及缴费截止日期。")
     public String queryGasBill(@P("账单编号、户号或客户ID（例如 BILL202501002、HZ20250002 或 1002）。若对话中未提供，须先向用户追问。") String billIdentifier) {
-        String key = normalizeKey(billIdentifier);
-        log.info("[Tool] queryGasBill invoked: billIdentifier={}", key);
-
-        // Production integration point: replace with OpenFeign client call to p_cust_bill service
-        String record = MOCK_BILLS.get(key);
-        if (record == null) {
-            return String.format("未查询到标识为[%s]的气费账单，请核对账单编号、户号或客户ID。", billIdentifier);
-        }
-        return record;
-    }
-
-    private String normalizeKey(String raw) {
-        return raw == null ? "" : raw.trim().toUpperCase();
+        log.info("[Tool] queryGasBill invoked: billIdentifier={}", billIdentifier);
+        return revenueClient.findGasBill(billIdentifier)
+                .orElseGet(() -> String.format("未查询到标识为[%s]的气费账单，请核对账单编号、户号或客户ID。", billIdentifier));
     }
 }

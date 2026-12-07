@@ -16,6 +16,19 @@
 
 ---
 
+## 界面预览
+
+### 1. 营业厅坐席工作台首页
+<img width="2552" height="1254" alt="Gas Ops Copilot Home" src="https://github.com/user-attachments/assets/04cfc45d-b59b-48ed-b89b-31e6177d3b7f" />
+
+### 2. 实时业务工具调用（Function Calling）
+<img width="2552" height="1254" alt="Function Calling" src="https://github.com/user-attachments/assets/15ea77d8-b5a5-4456-8ca3-79cbca45b3c9" />
+
+### 3. 业务规范向量检索（Agentic RAG）
+<img width="2552" height="1254" alt="Agentic RAG" src="https://github.com/user-attachments/assets/752b4e1f-9e11-40a6-b028-5ac6f9aee931" />
+
+---
+
 ## 系统架构
 
 ```mermaid
@@ -26,13 +39,13 @@ flowchart LR
 
     subgraph Orchestration["AI 编排层"]
         Service --> Prompt["System Prompt<br/>(安全熔断 / 路由护栏 / 多轮策略)"]
-        Service --> Memory["ChatMemoryProvider<br/>(Session 隔离 + 滑动窗口)"]
+        Service --> Memory["ChatMemoryProvider<br/>(Session 隔离 + TTL 滑动窗口)"]
         Service --> LLM["DeepSeek LLM<br/>(OpenAI 兼容协议)"]
     end
 
-    LLM -->|实时查询| BizTools["GasOperationTools<br/>(账户 / 账单查询)"]
+    LLM -->|实时查询| BizTools["GasOperationTools<br/>→ RevenueClient (OpenFeign / Mock)"]
     LLM -->|静态规范| RagTool["GasKnowledgeBaseTools<br/>(Agentic RAG)"]
-    RagTool --> Vector["InMemoryEmbeddingStore<br/>+ BGE-small-zh-v1.5 (ONNX)"]
+    RagTool --> Vector["EmbeddingStore (ES / 内存)<br/>+ BGE-small-zh-v1.5 (ONNX)"]
 ```
 
 ---
@@ -54,9 +67,9 @@ flowchart LR
 
 ## 数据脱敏与仿真说明
 
-> **企业隐私保护声明**：为保护原企业商业机密与燃气用户个人隐私，本开源演示版本中的核心营收系统查询接口（[`GasOperationTools.java`](src/main/java/com/pmf/ai/tool/GasOperationTools.java)）及业务知识库（[`faq.md`](src/main/resources/knowledge/faq.md)）均采用**脱敏仿真数据（Mock）**实现。
+> **企业隐私保护声明**：为保护原企业商业机密与燃气用户个人隐私，本公开仓库默认通过 `ai.revenue.mode=mock` 装配脱敏网关 [`MockRevenueClient.java`](src/main/java/com/pmf/ai/client/MockRevenueClient.java) 与示例知识库 [`faq.md`](src/main/resources/knowledge/faq.md)。
 >
-> 在生产部署中，仅需将 `GasOperationTools` 中的数据查询替换为 OpenFeign 远程调用核心营收系统，并将 `ChatMemoryStore` 与 `EmbeddingStore` 分别切换为 Redis 与 Milvus / pgvector，上层 Prompt 与编排逻辑无需任何改动。
+> 在生产部署中，核心营收查询通过 [`RevenueClient`](src/main/java/com/pmf/ai/client/RevenueClient.java) 的 OpenFeign 实现对接主业务系统，`ChatMemoryStore` 与 `EmbeddingStore` 分别切换为 **Redis（带 TTL）** 与 **Elasticsearch（`dense_vector` 向量检索）**，上层 Tool 契约、Prompt 与多轮编排逻辑无需任何改动。
 
 ### 内置脱敏测试样本
 
@@ -110,6 +123,7 @@ mvn spring-boot:run
 | `GET /api/assistant/stream` | SSE 流式对话端点（`?sessionId=...&message=...`） |
 | `GET /api/assistant/sessions/{sessionId}/memory` | 获取指定会话当前滑动窗口内的消息与工具调用链路快照 |
 | `DELETE /api/assistant/sessions/{sessionId}/memory` | 清空指定会话的服务端记忆 |
+| `GET /actuator/health` | 微服务健康检查端点（供 K8s / 网关探活） |
 
 ---
 
@@ -122,16 +136,6 @@ mvn spring-boot:run
 | 大语言模型 | DeepSeek（OpenAI 兼容协议） |
 | 本地向量化 | BGE-small-zh-v1.5 Quantized（ONNX 进程内推理，零外部依赖） |
 | 前端工作台 | 原生 HTML5 / CSS3 / ES6（零构建、开箱即用） |
-
-
-
-首页：
-<img width="2552" height="1254" alt="image" src="https://github.com/user-attachments/assets/04cfc45d-b59b-48ed-b89b-31e6177d3b7f" />
-
-工具查询：
-<img width="2552" height="1254" alt="image" src="https://github.com/user-attachments/assets/15ea77d8-b5a5-4456-8ca3-79cbca45b3c9" />
-
-Rag查询：
-<img width="2552" height="1254" alt="image" src="https://github.com/user-attachments/assets/752b4e1f-9e11-40a6-b028-5ac6f9aee931" />
+| 质量与运维 | JUnit 5 单元测试 · Spring Boot Actuator · 全局异常拦截 |
 
 

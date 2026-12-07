@@ -258,7 +258,7 @@
             assistantMsg.streaming = false;
             if (isError) {
                 assistantMsg.error = true;
-                assistantMsg.content = errorText || '连接中断或服务响应异常，请检查 DEEPSEEK_API_KEY 配置。';
+                assistantMsg.content = errorText || '连接中断或服务暂时繁忙，请稍后重试。';
             }
             const snapshot = await fetchMemorySnapshot(session.id);
             if (!isError) {

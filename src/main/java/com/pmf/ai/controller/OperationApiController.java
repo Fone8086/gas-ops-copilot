@@ -1,6 +1,7 @@
 package com.pmf.ai.controller;
 
 import com.pmf.ai.assistant.OperationAssistant;
+import com.pmf.ai.config.AiProperties;
 import com.pmf.ai.dto.ChatRequest;
 import com.pmf.ai.dto.ChatResponse;
 import com.pmf.ai.dto.MemorySnapshotResponse;
@@ -13,7 +14,6 @@ import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.store.memory.chat.ChatMemoryStore;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.util.StringUtils;
@@ -53,10 +53,10 @@ public class OperationApiController {
 
     public OperationApiController(OperationAssistant assistant,
                                   ChatMemoryStore chatMemoryStore,
-                                  @Value("${ai.memory.max-messages:21}") int maxMessages) {
+                                  AiProperties properties) {
         this.assistant = assistant;
         this.chatMemoryStore = chatMemoryStore;
-        this.maxMessages = maxMessages;
+        this.maxMessages = properties.getMemory().getMaxMessages();
     }
 
     @PostMapping
@@ -99,7 +99,7 @@ public class OperationApiController {
                     log.error("[SSE] Stream failed: sessionId={}, error={}", resolvedSession, ex.getMessage(), ex);
                     return Flux.just(ServerSentEvent.<String>builder()
                             .event("error")
-                            .data("请求失败：请检查 DEEPSEEK_API_KEY 配置或网络连接。")
+                            .data("服务暂时繁忙，请稍后重试或联系系统管理员。")
                             .build());
                 });
     }
