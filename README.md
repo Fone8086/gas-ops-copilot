@@ -90,21 +90,23 @@ flowchart LR
 - **Maven 3.8+**
 - **DeepSeek API Key**（兼容 OpenAI 协议）
 
-### 1. 配置环境变量
+### 方式一：Windows 一键启动（推荐）
+
+1. 双击项目根目录下的 [`start.bat`](start.bat)（首次运行会自动复制 `.env.example` 生成本地 `.env` 文件，已加入 `.gitignore`，不会提交至仓库）；
+2. 编辑 `.env` 填入你的 `DEEPSEEK_API_KEY`；
+3. 再次双击 `start.bat` 即可自动加载环境变量并启动服务。
+
+### 方式二：命令行启动
 
 ```powershell
 # Windows PowerShell
 $env:DEEPSEEK_API_KEY="sk-your-api-key"
+mvn spring-boot:run
 ```
 
 ```bash
 # macOS / Linux
 export DEEPSEEK_API_KEY="sk-your-api-key"
-```
-
-### 2. 启动服务
-
-```bash
 mvn spring-boot:run
 ```
 

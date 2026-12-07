@@ -90,21 +90,23 @@ The conversational experience is engineered around four core principles (see [`s
 - **Maven 3.8+**
 - **DeepSeek API Key**
 
-### 1. Set Environment Variable
+### Option 1: Windows One-Click Launcher
+
+1. Double-click [`start.bat`](start.bat) in the project root (on first run it generates a local `.env` from `.env.example`; `.env` is gitignored);
+2. Set your `DEEPSEEK_API_KEY` inside `.env`;
+3. Double-click `start.bat` again to load environment variables and launch the application.
+
+### Option 2: Command Line
 
 ```bash
 # macOS / Linux
 export DEEPSEEK_API_KEY="sk-your-api-key"
+mvn spring-boot:run
 ```
 
 ```powershell
 # Windows PowerShell
 $env:DEEPSEEK_API_KEY="sk-your-api-key"
-```
-
-### 2. Run Application
-
-```bash
 mvn spring-boot:run
 ```
 
