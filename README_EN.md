@@ -108,3 +108,15 @@ Open the built-in Copilot Workbench at `http://localhost:8088`.
 | `GET /api/assistant/stream` | SSE streaming endpoint (`?sessionId=...&message=...`) |
 | `GET /api/assistant/sessions/{sessionId}/memory` | Inspect live sliding-window messages and tool execution trace |
 | `DELETE /api/assistant/sessions/{sessionId}/memory` | Clear server-side memory for a session |
+
+
+
+Home Page：
+<img width="2552" height="1254" alt="image" src="https://github.com/user-attachments/assets/04cfc45d-b59b-48ed-b89b-31e6177d3b7f" />
+
+Function calling：
+<img width="2552" height="1254" alt="image" src="https://github.com/user-attachments/assets/15ea77d8-b5a5-4456-8ca3-79cbca45b3c9" />
+
+Rag：
+<img width="2552" height="1254" alt="image" src="https://github.com/user-attachments/assets/752b4e1f-9e11-40a6-b028-5ac6f9aee931" />
+
