@@ -92,7 +92,7 @@ flowchart LR
 
 ### 方式一：Windows 一键启动（推荐）
 
-1. 双击项目根目录下的 [`start.bat`](start.bat)（首次运行会自动复制 `.env.example` 生成本地 `.env` 文件，已加入 `.gitignore`，不会提交至仓库）；
+1. 双击项目根目录下的 [`start.bat`](start.bat)；
 2. 编辑 `.env` 填入你的 `DEEPSEEK_API_KEY`；
 3. 再次双击 `start.bat` 即可自动加载环境变量并启动服务。
 
